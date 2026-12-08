@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Конструктор тренажёра «What's the time?»</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, #0b1a2e 0%, #132b45 100%);
+      min-height: 100vh;
+      color: #e8f0f8;
+      padding: 20px 16px 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    h1 {
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      font-weight: 800;
+      text-align: center;
+      margin-bottom: 6px;
+      background: linear-gradient(45deg, #ffd966, #ffb347, #ff8c42);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      font-size: 1rem;
+      color: #8fb3cc;
+      text-align: center;
+      margin-bottom: 18px;
+      max-width: 640px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .section {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      padding: 16px;
+    }
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #cfe6f5;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ===== Загрузка картинки ===== */
+    .upload-area {
+      background: rgba(255,255,255,0.06);
+      border: 2px dashed #4a7a9c;
+      border-radius: 16px;
+      padding: 18px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .upload-area.highlight {
+      background: rgba(78, 205, 196, 0.12);
+      border-color: #4ecdc4;
+    }
+    .upload-area input[type="file"] { display: none; }
+    .upload-label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #a8cbe0;
+      cursor: pointer;
+    }
+    .upload-label .big { font-size: 1.8rem; }
+
+    /* ===== Аудио ===== */
+    .audio-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .audio-item {
+      background: rgba(255,255,255,0.06);
+      border: 1.5px solid #3d7096;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .audio-item.loaded {
+      border-color: #2ecc71;
+      background: rgba(46, 204, 113, 0.1);
+    }
+    .audio-item .icon { font-size: 1.2rem; flex-shrink: 0; }
+    .audio-item .info { flex: 1; min-width: 0; }
+    .audio-item .label {
+      font-size: 0.85rem; font-weight: 700; color: #cfe6f5;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .audio-item .filename {
+      font-size: 0.72rem; color: #7fa8c4;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+    .audio-item .filename.ok { color: #7be0a8; }
+    .audio-item input[type="file"] { display: none; }
+    .audio-pick-btn {
+      font-family: inherit; font-size: 0.75rem; font-weight: 700;
+      padding: 6px 10px; border-radius: 8px; border: none;
+      background: #1e6a9c; color: #fff; cursor: pointer; flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    .audio-pick-btn:hover { background: #165a86; }
+
+    /* ===== Фон ===== */
+    .bg-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .bg-option {
+      position: relative;
+      border: 2px solid #3d7096;
+      border-radius: 14px;
+      padding: 14px 8px;
+      text-align: center;
+      cursor: pointer;
+      background: rgba(255,255,255,0.04);
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+      user-select: none;
+    }
+    .bg-option:hover {
+      background: rgba(255,255,255,0.08);
+    }
+    .bg-option.active {
+      border-color: #4ecdc4;
+      background: rgba(78, 205, 196, 0.14);
+      box-shadow: 0 0 0 2px rgba(78,205,196,0.3);
+    }
+    .bg-option .bg-emoji {
+      font-size: 1.8rem;
+      line-height: 1.2;
+    }
+    .bg-option .bg-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #cfe6f5;
+      margin-top: 6px;
+    }
+    .bg-option .bg-sub {
+      font-size: 0.7rem;
+      color: #7fa8c4;
+      margin-top: 2px;
+      min-height: 14px;
+    }
+    .bg-option input[type="file"] { display: none; }
+
+    /* ===== Подсказка ===== */
+    .hint {
+      font-size: 1.1rem;
+      font-weight: 700;
+      text-align: center;
+      padding: 14px 18px;
+      border-radius: 40px;
+      background: rgba(30, 106, 156, 0.25);
+      border: 1px solid #3d7096;
+      color: #cfe6f5;
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s;
+    }
+    .hint.done {
+      background: rgba(46, 204, 113, 0.18);
+      border-color: #2ecc71;
+      color: #b8f0d0;
+    }
+    .hint .progress-pill {
+      display: inline-block;
+      margin-left: 8px;
+      font-size: 0.9rem;
+      background: rgba(255,255,255,0.12);
+      padding: 2px 10px;
+      border-radius: 20px;
+    }
+
+    /* ===== Часы ===== */
+    .clock-wrapper {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-width: 520px;
+      margin: 0 auto;
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #0d1f2e;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45), 0 0 0 3px rgba(255,215,0,0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .clock-wrapper.empty::after {
+      content: "🖼️ Загрузите фото циферблата";
+      color: #6b93b0;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    .clock-image {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .marker-layer {
+      position: absolute;
+      inset: 0;
+      cursor: crosshair;
+    }
+
+    .marker {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: #e03a3a;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.95rem;
+      height: 32px;
+      min-width: 32px;
+      padding: 0 8px;
+      border-radius: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #fff;
+      box-shadow: 0 3px 10px rgba(180,30,30,0.6);
+      pointer-events: none;
+      z-index: 10;
+      white-space: nowrap;
+    }
+    .marker.center-marker {
+      background: #b03030;
+      font-size: 0.85rem;
+    }
+
+    /* ===== Кнопки ===== */
+    .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+    }
+    .btn {
+      font-family: inherit;
+      font-size: 1.1rem;
+      font-weight: 700;
+      padding: 14px 26px;
+      border-radius: 50px;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.1s, opacity 0.15s, background 0.15s;
+      flex: 1 1 auto;
+      min-width: 150px;
+      color: #0a1625;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.4; pointer-events: none; }
+
+    .btn-generate {
+      background: linear-gradient(135deg, #4ecdc4, #36b3a8);
+      box-shadow: 0 6px 18px rgba(78,205,196,0.4);
+    }
+    .btn-secondary {
+      background: rgba(255,255,255,0.1);
+      color: #cfe6f5;
+      border: 1px solid #3d7096;
+    }
+
+    .status {
+      font-size: 0.95rem;
+      color: #8fb3cc;
+      text-align: center;
+      min-height: 24px;
+      font-weight: 500;
+    }
+    .status.ok { color: #7be0a8; }
+    .status.err { color: #ff8f8f; }
+
+    .json-block pre {
+      background: #0d1f2c;
+      color: #b8e2ff;
+      padding: 16px 18px;
+      border-radius: 16px;
+      font-size: 0.85rem;
+      line-height: 1.55;
+      font-family: 'JetBrains Mono', 'Fira Code', monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border: 1px solid #1d3b4e;
+      max-height: 240px;
+      overflow: auto;
+      margin-top: 6px;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 480px) {
+      .btn { font-size: 1rem; padding: 12px 16px; min-width: 120px; }
+      .marker { height: 28px; min-width: 28px; font-size: 0.8rem; }
+      .clock-wrapper { border-radius: 16px; }
+      .audio-grid { grid-template-columns: 1fr; }
+      .bg-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🛠️ Конструктор тренажёра часов</h1>
+  <p class="subtitle">
+    Загрузите картинку циферблата, отметьте центр и цифры 1–12,
+    выберите фон и звуки — и скачайте готовый HTML-тренажёр одним файлом.
+  </p>
+
+  <div class="app">
+    <!-- 1. Картинка -->
+    <div class="section">
+      <div class="section-title">🖼️ 1. Изображение циферблата</div>
+      <div class="upload-area" id="uploadArea">
+        <input type="file" id="fileInput" accept="image/*">
+        <label for="fileInput" class="upload-label">
+          <span class="big">📸</span>
+          <span>Выберите картинку часов или перетащите</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- 2. Фон -->
+    <div class="section">
+      <div class="section-title">🎨 2. Фон игры</div>
+      <div class="bg-grid" id="bgGrid">
+        <!-- JS -->
+      </div>
+    </div>
+
+    <!-- 3. Аудио -->
+    <div class="section">
+      <div class="section-title">🔊 3. Звуки (необязательно)</div>
+      <div class="audio-grid" id="audioGrid"></div>
+      <div style="font-size:0.8rem; color:#7fa8c4; margin-top:10px; line-height:1.4;">
+        Если какой-то звук не загружен — игра будет работать без него.
+      </div>
+    </div>
+
+    <!-- 4. Разметка -->
+    <div class="section">
+      <div class="section-title">🎯 4. Разметка циферблата</div>
+      <div class="hint" id="hintBox">Загрузите изображение циферблата</div>
+      <div style="height:12px;"></div>
+      <div class="clock-wrapper empty" id="clockWrapper">
+        <img class="clock-image" id="clockImage" alt="Циферблат" style="display:none;">
+        <div class="marker-layer" id="markerLayer" style="display:none;"></div>
+      </div>
+    </div>
+
+    <!-- 5. Действия -->
+    <div class="buttons">
+      <button class="btn btn-generate" id="generateBtn" disabled>⚙️ Сгенерировать и скачать</button>
+      <button class="btn btn-secondary" id="resetBtn">🗑 Сбросить</button>
+    </div>
+
+    <div class="status" id="statusMsg"></div>
+
+    <div class="json-block hidden" id="jsonBlock">
+      <pre id="jsonPre"></pre>
+    </div>
+  </div>
+
+<script>
+  (function () {
+    // ============================================================
+    //  ПОРЯДОК МАРКЕРОВ
+    // ============================================================
+    const ORDER = ['center', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+    const LABELS = {
+      center: 'Ц',
+      '1': '1', '2': '2', '3': '3', '4': '4', '5': '5', '6': '6',
+      '7': '7', '8': '8', '9': '9', '10': '10', '11': '11', '12': '12'
+    };
+
+    // ============================================================
+    //  ВАРИАНТЫ ФОНА
+    // ============================================================
+    const BG_OPTIONS = [
+      { id: 'snow',    emoji: '❄️', label: 'Снежинки',     sub: 'зима / Новый год' },
+      { id: 'leaves',  emoji: '🍂', label: 'Листья',       sub: 'осень' },
+      { id: 'stars',   emoji: '✨', label: 'Звёзды',       sub: 'космос / ночь' },
+      { id: 'rain',    emoji: '💧', label: 'Дождь',        sub: 'пасмурно' },
+      { id: 'custom',  emoji: '🖼️', label: 'Свой фон',     sub: 'картинка' },
+      { id: 'none',    emoji: '⬛', label: 'Без эффектов', sub: 'чистый фон' },
+    ];
+
+    // ============================================================
+    //  АУДИО-СЛОТЫ
+    // ============================================================
+    const AUDIO_SLOTS = [
+      { id: 'tick',    label: 'Тиканье',       emoji: '⏱️', file: 'tick.mp3' },
+      { id: 'stop',    label: 'Остановка',     emoji: '🛑', file: 'stop.mp3' },
+      { id: 'correct', label: 'Верный ответ',  emoji: '✅', file: 'correct.mp3' },
+      { id: 'wrong',   label: 'Неверный ответ',emoji: '❌', file: 'wrong.mp3' },
+      { id: 'fanfare', label: 'Фанфары',       emoji: '🎉', file: 'fanfare.mp3' },
+    ];
+
+    // ============================================================
+    //  СОСТОЯНИЕ
+    // ============================================================
+    let currentStep = 0;
+    let markers = [];
+    let imageLoaded = false;
+    let imageDataUrl = '';
+    let imageNaturalW = 0;
+    let imageNaturalH = 0;
+
+    // Фон: { type: 'snow'|'leaves'|'stars'|'rain'|'custom'|'none', dataUrl: string|null }
+    let bgChoice = { type: 'snow', dataUrl: null };
+
+    const audioData = { tick: null, stop: null, correct: null, wrong: null, fanfare: null };
+
+    // DOM
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const clockWrapper = document.getElementById('clockWrapper');
+    const clockImage = document.getElementById('clockImage');
+    const markerLayer = document.getElementById('markerLayer');
+    const hintBox = document.getElementById('hintBox');
+    const generateBtn = document.getElementById('generateBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const statusMsg = document.getElementById('statusMsg');
+    const jsonBlock = document.getElementById('jsonBlock');
+    const jsonPre = document.getElementById('jsonPre');
+    const audioGrid = document.getElementById('audioGrid');
+    const bgGrid = document.getElementById('bgGrid');
+
+    // ============================================================
+    //  УТИЛИТЫ
+    // ============================================================
+    function setStatus(text, cls) {
+      statusMsg.textContent = text || '';
+      statusMsg.className = 'status' + (cls ? ' ' + cls : '');
+    }
+    function updateHint() {
+      if (!imageLoaded) {
+        hintBox.textContent = 'Загрузите изображение циферблата';
+        hintBox.className = 'hint';
+        return;
+      }
+      if (currentStep >= ORDER.length) {
+        hintBox.innerHTML = '✅ Все 13 точек отмечены! Нажмите «Сгенерировать» <span class="progress-pill">13/13</span>';
+        hintBox.className = 'hint done';
+      } else {
+        const key = ORDER[currentStep];
+        const name = key === 'center' ? 'ЦЕНТР часов' : `цифру ${key}`;
+        hintBox.innerHTML = `Поставьте маркер: <strong>${name}</strong> <span class="progress-pill">${currentStep + 1}/13</span>`;
+        hintBox.className = 'hint';
+      }
+    }
+    function updateGenerateState() {
+      generateBtn.disabled = !(imageLoaded && currentStep >= ORDER.length);
+    }
+
+    // ============================================================
+    //  ФОН — РЕНДЕР ВЫБОРА
+    // ============================================================
+    function renderBgOptions() {
+      bgGrid.innerHTML = '';
+      BG_OPTIONS.forEach(opt => {
+        const el = document.createElement('div');
+        el.className = 'bg-option' + (bgChoice.type === opt.id ? ' active' : '');
+        el.dataset.id = opt.id;
+
+        const emoji = document.createElement('div');
+        emoji.className = 'bg-emoji';
+        emoji.textContent = opt.emoji;
+
+        const label = document.createElement('div');
+        label.className = 'bg-label';
+        label.textContent = opt.label;
+
+        const sub = document.createElement('div');
+        sub.className = 'bg-sub';
+        if (opt.id === 'custom' && bgChoice.type === 'custom' && bgChoice.dataUrl) {
+          sub.textContent = '✓ загружен';
+          sub.style.color = '#7be0a8';
+        } else {
+          sub.textContent = opt.sub;
+        }
+
+        el.appendChild(emoji);
+        el.appendChild(label);
+        el.appendChild(sub);
+
+        // Для custom — отдельный input
+        if (opt.id === 'custom') {
+          const inp = document.createElement('input');
+          inp.type = 'file';
+          inp.accept = 'image/*';
+          inp.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+              handleCustomBg(e.target.files[0]);
+            }
+          });
+          el.appendChild(inp);
+          el._fileInput = inp;
+        }
+
+        el.addEventListener('click', (e) => {
+          if (opt.id === 'custom') {
+            // Если уже загружен — просто активируем; иначе открываем файл
+            if (bgChoice.type === 'custom' && bgChoice.dataUrl) {
+              setBgChoice('custom');
+            } else {
+              el._fileInput.click();
+            }
+          } else {
+            setBgChoice(opt.id);
+          }
+        });
+
+        bgGrid.appendChild(el);
+      });
+    }
+
+    function setBgChoice(type) {
+      bgChoice.type = type;
+      if (type !== 'custom') {
+        // при переключении с custom не сбрасываем dataUrl — вдруг вернётся
+      }
+      renderBgOptions();
+      const name = (BG_OPTIONS.find(o => o.id === type) || {}).label || type;
+      setStatus(`Фон: ${name}.`, '');
+    }
+
+    function handleCustomBg(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        setStatus('Выберите картинку для фона.', 'err');
+        return;
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        setStatus('Фон слишком большой (>8 МБ). Сожмите картинку.', 'err');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        bgChoice.type = 'custom';
+        bgChoice.dataUrl = ev.target.result;
+        renderBgOptions();
+        setStatus('Свой фон загружен.', 'ok');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ============================================================
+    //  АУДИО
+    // ============================================================
+    function renderAudioSlots() {
+      audioGrid.innerHTML = '';
+      AUDIO_SLOTS.forEach(slot => {
+        const wrap = document.createElement('div');
+        wrap.className = 'audio-item' + (audioData[slot.id] ? ' loaded' : '');
+
+        const icon = document.createElement('span');
+        icon.className = 'icon';
+        icon.textContent = slot.emoji;
+
+        const info = document.createElement('div');
+        info.className = 'info';
+        const lbl = document.createElement('div');
+        lbl.className = 'label';
+        lbl.textContent = slot.label;
+        const fn = document.createElement('div');
+        fn.className = 'filename' + (audioData[slot.id] ? ' ok' : '');
+        fn.textContent = audioData[slot.id] ? '✓ загружен' : slot.file;
+        info.appendChild(lbl);
+        info.appendChild(fn);
+
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'audio/*';
+        input.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) {
+            handleAudioFile(slot.id, e.target.files[0]);
+          }
+        });
+
+        const btn = document.createElement('button');
+        btn.className = 'audio-pick-btn';
+        btn.textContent = audioData[slot.id] ? '✕' : '📁';
+        btn.title = audioData[slot.id] ? 'Удалить звук' : 'Выбрать файл';
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          if (audioData[slot.id]) {
+            audioData[slot.id] = null;
+            renderAudioSlots();
+            setStatus(`Звук «${slot.label}» удалён.`, '');
+          } else {
+            input.click();
+          }
+        });
+
+        wrap.appendChild(icon);
+        wrap.appendChild(info);
+        wrap.appendChild(btn);
+        wrap.appendChild(input);
+        audioGrid.appendChild(wrap);
+      });
+    }
+
+    function handleAudioFile(slotId, file) {
+      if (!file.type.startsWith('audio/')) {
+        setStatus('Выберите аудиофайл (mp3/ogg/wav).', 'err');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setStatus('Аудиофайл слишком большой (>5 МБ).', 'err');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        audioData[slotId] = ev.target.result;
+        renderAudioSlots();
+        setStatus('Звук загружен.', 'ok');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ============================================================
+    //  ЗАГРУЗКА ЦИФЕРБЛАТА
+    // ============================================================
+    function loadImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        setStatus('Пожалуйста, выберите изображение.', 'err');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          markers = [];
+          currentStep = 0;
+          markerLayer.innerHTML = '';
+          markerLayer.style.display = 'block';
+          clockImage.src = ev.target.result;
+          clockImage.style.display = 'block';
+          clockWrapper.classList.remove('empty');
+          imageLoaded = true;
+          imageDataUrl = ev.target.result;
+          imageNaturalW = img.naturalWidth;
+          imageNaturalH = img.naturalHeight;
+          jsonBlock.classList.add('hidden');
+          setStatus('Изображение загружено. Кликните по центру часов.', 'ok');
+          updateHint();
+          updateGenerateState();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ============================================================
+    //  КЛИК → МАРКЕР
+    // ============================================================
+    function getImageBounds() {
+      const rect = clockImage.getBoundingClientRect();
+      const imgAspect = imageNaturalW / imageNaturalH;
+      const containerAspect = rect.width / rect.height;
+      let dw, dh, ox, oy;
+      if (imgAspect > containerAspect) {
+        dw = rect.width; dh = rect.width / imgAspect; ox = 0; oy = (rect.height - dh) / 2;
+      } else {
+        dh = rect.height; dw = rect.height * imgAspect; ox = (rect.width - dw) / 2; oy = 0;
+      }
+      return { left: rect.left + ox, top: rect.top + oy, width: dw, height: dh };
+    }
+
+    function handleClick(e) {
+      if (!imageLoaded || currentStep >= ORDER.length) return;
+      const bounds = getImageBounds();
+      const px = e.clientX - bounds.left;
+      const py = e.clientY - bounds.top;
+      if (px < 0 || px > bounds.width || py < 0 || py > bounds.height) {
+        setStatus('Кликните по изображению часов (вне рамки нельзя).', 'err');
+        return;
+      }
+      const x = Math.round((px / bounds.width) * 10000) / 100;
+      const y = Math.round((py / bounds.height) * 10000) / 100;
+      const key = ORDER[currentStep];
+      markers.push({ key, label: LABELS[key], x, y });
+
+      const el = document.createElement('div');
+      el.className = 'marker' + (key === 'center' ? ' center-marker' : '');
+      el.textContent = LABELS[key];
+      el.style.left = x + '%';
+      el.style.top = y + '%';
+      markerLayer.appendChild(el);
+
+      currentStep++;
+      setStatus('');
+      updateHint();
+      updateGenerateState();
+    }
+
+    // ============================================================
+    //  СБРОС
+    // ============================================================
+    function resetAll() {
+      markers = [];
+      currentStep = 0;
+      imageLoaded = false;
+      imageDataUrl = '';
+      imageNaturalW = 0;
+      imageNaturalH = 0;
+
+      markerLayer.innerHTML = '';
+      markerLayer.style.display = 'none';
+      clockImage.src = '';
+      clockImage.style.display = 'none';
+      clockWrapper.classList.add('empty');
+      fileInput.value = '';
+
+      jsonBlock.classList.add('hidden');
+      generateBtn.disabled = true;
+      setStatus('Сброшено.', '');
+      updateHint();
+    }
+
+    function fullReset() {
+      resetAll();
+      // Аудио
+      audioData.tick = null; audioData.stop = null; audioData.correct = null;
+      audioData.wrong = null; audioData.fanfare = null;
+      renderAudioSlots();
+      // Фон — сбрасываем на снежинки по умолчанию, но свой фон удаляем
+      bgChoice = { type: 'snow', dataUrl: null };
+      renderBgOptions();
+    }
+
+    // ============================================================
+    //  JSON
+    // ============================================================
+    function buildMarkupJSON() {
+      const obj = {};
+      markers.forEach(m => { obj[m.key] = { x: m.x, y: m.y }; });
+      return obj;
+    }
+
+    // ============================================================
+    //  ГЕНЕРАЦИЯ HTML-ТРЕНАЖЁРА
+    // ============================================================
+    function generateTrainerHTML(markup, imgDataUrl, audio, bg) {
+      const markupStr = JSON.stringify(markup, null, 2);
+      const safeImg = imgDataUrl.replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+
+      function audioTag(id, data) {
+        if (!data) return `<audio id="${id}" preload="auto"></audio>`;
+        const safe = data.replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+        return `<audio id="${id}" preload="auto" src="${safe}"></audio>`;
+      }
+
+      // ===== ФОН =====
+      // Для custom — встраиваем data URL как background-image на body
+      let bodyBgCss = '';
+      let effectsCode = '';
+
+      if (bg.type === 'custom' && bg.dataUrl) {
+        const safeBg = bg.dataUrl.replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+        bodyBgCss = `background: url('${safeBg}') center/cover no-repeat fixed;`;
+      } else if (bg.type === 'none') {
+        bodyBgCss = `background: #0b1a2e;`;
+      } else {
+        // Стандартный градиент для snow / leaves / stars / rain
+        bodyBgCss = `background: linear-gradient(160deg, #0b1a2e 0%, #132b45 100%);`;
+      }
+
+      // Эффект частиц (снег/листья/звёзды/дождь)
+      if (bg.type === 'snow' || bg.type === 'leaves' || bg.type === 'stars' || bg.type === 'rain') {
+        const cfg = {
+          snow:   { symbols: ['❄','❅','❆','✻','✼','•','·','∗'], count: 45, opacity: [0.4, 0.85], speed: [6, 16],  size: [0.7, 2.3],  drift: 30,  glow: '0 0 6px rgba(200,230,255,0.8), 0 0 12px rgba(150,200,255,0.4)' },
+          leaves: { symbols: ['🍂','🍁','🍃','🌿','🍃'],          count: 22, opacity: [0.5, 0.9],  speed: [8, 16],  size: [1.4, 2.6],  drift: 120, glow: 'none' },
+          stars:  { symbols: ['✦','✧','⭐','✨','·','•','*'],     count: 50, opacity: [0.3, 0.9],  speed: [5, 14],  size: [0.6, 1.8],  drift: 10,  glow: '0 0 8px rgba(255,240,180,0.9)' },
+          rain:   { symbols: ['💧','💦','·','•'],                 count: 60, opacity: [0.2, 0.5],  speed: [1.5, 4], size: [0.6, 1.4],  drift: 5,   glow: '0 0 4px rgba(150,200,255,0.6)' }
+        }[bg.type];
+
+        const symJson = JSON.stringify(cfg.symbols);
+        const glowJson = JSON.stringify(cfg.glow);
+
+        effectsCode = `
+  (function createEffects() {
+    const container = document.getElementById('effects');
+    if (!container) return;
+    const SYMBOLS = ${symJson};
+    const COUNT = ${cfg.count};
+    const GLOW = ${glowJson};
+    const SPEED_MIN = ${cfg.speed[0]}, SPEED_MAX = ${cfg.speed[1]};
+    const SIZE_MIN = ${cfg.size[0]}, SIZE_MAX = ${cfg.size[1]};
+    const OPACITY_MIN = ${cfg.opacity[0]}, OPACITY_MAX = ${cfg.opacity[1]};
+    const DRIFT = ${cfg.drift};
+
+    for (let i = 0; i < COUNT; i++) {
+      const f = document.createElement('span');
+      f.className = 'particle';
+      f.textContent = SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+      f.style.left = Math.random() * 100 + '%';
+      f.style.fontSize = (SIZE_MIN + Math.random() * (SIZE_MAX - SIZE_MIN)) + 'rem';
+      const dur = SPEED_MIN + Math.random() * (SPEED_MAX - SPEED_MIN);
+      f.style.animationDuration = dur + 's';
+      f.style.animationDelay = (Math.random() * dur) + 's';
+      f.style.opacity = (OPACITY_MIN + Math.random() * (OPACITY_MAX - OPACITY_MIN)).toFixed(2);
+      f.style.textShadow = GLOW;
+      // горизонтальный снос — через CSS-переменную
+      f.style.setProperty('--drift', ((Math.random() * 2 - 1) * DRIFT) + 'px');
+      container.appendChild(f);
+    }
+  })();
+`;
+      }
+
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>What's the time? — Clock Game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    ${bodyBgCss}
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    color: white; overflow-x: hidden; padding: 10px;
+    touch-action: manipulation; position: relative;
+  }
+
+  /* ===== Частицы фона ===== */
+  .effects-layer {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+  }
+  .particle {
+    position: absolute; top: -5vh; user-select: none; pointer-events: none;
+    animation: particleFall linear infinite; will-change: transform, opacity;
+  }
+  @keyframes particleFall {
+    0% { transform: translateY(-5vh) translateX(0) rotate(0deg); opacity: 0; }
+    8% { opacity: 1; }
+    92% { opacity: 1; }
+    100% { transform: translateY(105vh) translateX(var(--drift, 30px)) rotate(360deg); opacity: 0; }
+  }
+
+  /* ===== Стартовый экран ===== */
+  #startScreen {
+    position: fixed; inset: 0;
+    background: radial-gradient(circle at 50% 30%, rgba(26,58,92,0.85), rgba(10,22,37,0.93));
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; z-index: 1000; gap: 30px; padding: 20px; text-align: center;
+  }
+  #startScreen h1 {
+    font-size: clamp(2rem, 8vw, 4rem); font-weight: 800; letter-spacing: 2px;
+    background: linear-gradient(45deg, #ffd966, #ffb347, #ff8c42);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; text-shadow: 0 0 30px rgba(255,200,100,0.3); line-height: 1.2;
+  }
+  #startScreen .emoji-row {
+    font-size: clamp(2rem, 6vw, 3.5rem); letter-spacing: 8px;
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+  .start-btn {
+    font-size: clamp(1.3rem, 4vw, 2rem); font-weight: 700; padding: 18px 50px;
+    border: none; border-radius: 60px;
+    background: linear-gradient(135deg, #ff6b35, #f7931e, #ffd700);
+    color: #0a1625; cursor: pointer;
+    box-shadow: 0 8px 30px rgba(255,150,50,0.5), 0 0 60px rgba(255,200,50,0.2);
+    transition: transform 0.15s, box-shadow 0.15s; letter-spacing: 1px;
+  }
+  .start-btn:active { transform: scale(0.95); }
+
+  /* ===== Игровой экран ===== */
+  #gameScreen {
+    width: 100%; max-width: 800px; display: none; flex-direction: column;
+    align-items: center; gap: 14px; padding: 6px 0 30px; position: relative; z-index: 10;
+  }
+  #gameScreen.active { display: flex; }
+  .progress-section { width: 100%; display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+  .progress-track {
+    flex: 1; height: 14px; background: rgba(255,255,255,0.15);
+    border-radius: 20px; overflow: hidden; box-shadow: inset 0 2px 6px rgba(0,0,0,0.3);
+  }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #2ecc71, #27ae60, #00d2ff);
+    border-radius: 20px; transition: width 0.5s ease;
+    box-shadow: 0 0 12px rgba(46,204,113,0.6);
+  }
+  .score-badge {
+    font-size: clamp(0.9rem, 2.5vw, 1.2rem); font-weight: 700; white-space: nowrap;
+    color: #ffd966; text-shadow: 0 0 10px rgba(255,200,50,0.4);
+    min-width: 90px; text-align: right;
+  }
+
+  /* ===== Часы ===== */
+  .clock-container {
+    position: relative; width: 80vw; max-width: 480px; aspect-ratio: 1 / 1;
+    margin: 0 auto; border-radius: 24px; overflow: hidden;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5), 0 0 0 4px rgba(255,215,0,0.25);
+    background: #0d1f2e; flex-shrink: 0;
+  }
+  .clock-container img.clock-face {
+    display: block; width: 100%; height: 100%; object-fit: cover;
+    pointer-events: none; user-select: none; -webkit-user-drag: none;
+  }
+  .clock-hand {
+    position: absolute; transform-origin: bottom center; pointer-events: none;
+    user-select: none; -webkit-user-drag: none; z-index: 5;
+    filter: drop-shadow(0 0 6px rgba(255,220,100,0.9)) drop-shadow(0 0 14px rgba(255,200,50,0.5));
+    border-radius: 40% 40% 20% 20%;
+  }
+  .hour-hand {
+    background: linear-gradient(180deg, #fff2b0 0%, #ffd34d 25%, #f0a800 70%, #c47f00 100%);
+    box-shadow: inset 0 0 6px rgba(255,255,255,0.5); z-index: 6;
+  }
+  .minute-hand {
+    background: linear-gradient(180deg, #ffffff 0%, #d8e6f5 25%, #9fb8d1 70%, #6b8aab 100%);
+    box-shadow: inset 0 0 6px rgba(255,255,255,0.6); z-index: 7;
+  }
+  .clock-center-dot {
+    position: absolute; transform: translate(-50%, -50%); border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #ffe066, #ffb300, #e67e00);
+    box-shadow: 0 0 18px rgba(255,200,50,0.9), inset 0 2px 6px rgba(255,255,255,0.6);
+    z-index: 10; pointer-events: none; border: 2px solid rgba(255,255,255,0.3);
+  }
+
+  /* ===== Ответы ===== */
+  .answers-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    width: 100%; max-width: 480px; padding: 0 6px; margin-top: 6px;
+  }
+  .answer-btn {
+    font-size: clamp(0.95rem, 2.6vw, 1.3rem); font-weight: 700; padding: 16px 10px;
+    border: none; border-radius: 16px; cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s, opacity 0.2s;
+    color: #1a1a2e; line-height: 1.25; letter-spacing: 0.3px;
+    box-shadow: 0 6px 0 rgba(0,0,0,0.35), 0 8px 20px rgba(0,0,0,0.3);
+    position: relative; min-height: 64px; display: flex; align-items: center;
+    justify-content: center; text-align: center; word-break: break-word; user-select: none;
+  }
+  .answer-btn:active { transform: translateY(4px); }
+  .answer-btn[data-color="red"] {
+    background: linear-gradient(135deg, #ff6b6b, #ee5a5a); color: #fff;
+    box-shadow: 0 6px 0 #b33a3a, 0 8px 20px rgba(238,90,90,0.4);
+  }
+  .answer-btn[data-color="teal"] {
+    background: linear-gradient(135deg, #4ecdc4, #36b3a8); color: #fff;
+    box-shadow: 0 6px 0 #2a8a80, 0 8px 20px rgba(78,205,196,0.4);
+  }
+  .answer-btn[data-color="yellow"] {
+    background: linear-gradient(135deg, #ffe066, #ffd700); color: #3a3000;
+    box-shadow: 0 6px 0 #b89b00, 0 8px 20px rgba(255,215,0,0.4);
+  }
+  .answer-btn[data-color="lavender"] {
+    background: linear-gradient(135deg, #c5a3ff, #a87fff); color: #fff;
+    box-shadow: 0 6px 0 #7a55b5, 0 8px 20px rgba(168,127,255,0.4);
+  }
+  .answer-btn.correct {
+    background: linear-gradient(135deg, #2ecc71, #27ae60) !important; color: #fff !important;
+    box-shadow: 0 6px 0 #1a8a4a, 0 0 30px rgba(46,204,113,0.8) !important;
+    animation: pulseCorrect 0.6s ease;
+  }
+  .answer-btn.wrong { animation: shake 0.5s ease; opacity: 0.7; }
+  .answer-btn:disabled { cursor: default; opacity: 0.5; pointer-events: none; transform: none !important; }
+  .answer-btn.correct:disabled { opacity: 1; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); } 15% { transform: translateX(-10px); }
+    30% { transform: translateX(10px); } 45% { transform: translateX(-8px); }
+    60% { transform: translateX(8px); } 75% { transform: translateX(-4px); } 90% { transform: translateX(4px); }
+  }
+  @keyframes pulseCorrect { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+  .next-btn {
+    display: none; font-size: clamp(1.1rem, 3vw, 1.5rem); font-weight: 700;
+    padding: 16px 44px; border: none; border-radius: 60px;
+    background: linear-gradient(135deg, #ff6b35, #f7931e, #ffd700);
+    color: #0a1625; cursor: pointer;
+    box-shadow: 0 8px 25px rgba(255,150,50,0.5); transition: transform 0.12s;
+    letter-spacing: 1px; margin-top: 4px;
+  }
+  .next-btn:active { transform: scale(0.95); }
+  .next-btn.visible { display: block; }
+
+  /* ===== Финал ===== */
+  #endScreen {
+    display: none; flex-direction: column; align-items: center;
+    justify-content: center; gap: 24px; padding: 30px 20px; text-align: center;
+    position: fixed; inset: 0;
+    background: radial-gradient(circle at 50% 40%, rgba(26,58,92,0.92), rgba(10,22,37,0.96));
+    z-index: 500;
+  }
+  #endScreen.active { display: flex; }
+  #endScreen h2 {
+    font-size: clamp(2rem, 6vw, 3.5rem); font-weight: 800;
+    background: linear-gradient(45deg, #ffd966, #ffb347, #ff6b35);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  #finalScore { font-size: clamp(1.5rem, 5vw, 2.5rem); font-weight: 700; color: #ffd966; }
+  .confetti-field { position: fixed; inset: 0; pointer-events: none; z-index: 600; overflow: hidden; }
+  .confetti-emoji { position: absolute; font-size: 2.2rem; animation: confettiFall linear forwards; user-select: none; }
+  @keyframes confettiFall {
+    0% { transform: translateY(-10vh) rotate(0deg) scale(1); opacity: 1; }
+    100% { transform: translateY(110vh) rotate(720deg) scale(0.6); opacity: 0; }
+  }
+  .play-again-btn {
+    font-size: clamp(1.2rem, 3.5vw, 1.8rem); font-weight: 700; padding: 18px 48px;
+    border: none; border-radius: 60px;
+    background: linear-gradient(135deg, #4ecdc4, #36b3a8);
+    color: #0a1625; cursor: pointer;
+    box-shadow: 0 8px 30px rgba(78,205,196,0.5); transition: transform 0.12s; letter-spacing: 1px;
+  }
+  .play-again-btn:active { transform: scale(0.95); }
+
+  @media (max-width: 520px) {
+    .clock-container { width: 80vw; max-width: 340px; border-radius: 18px; }
+    .answers-grid { gap: 8px; padding: 0 2px; }
+    .answer-btn { padding: 12px 6px; font-size: 0.85rem; min-height: 54px; border-radius: 12px; }
+    .next-btn { padding: 12px 30px; font-size: 1rem; }
+    .score-badge { font-size: 0.8rem; min-width: 70px; }
+    .progress-track { height: 10px; }
+    #gameScreen { gap: 8px; }
+  }
+  @media (max-width: 380px) {
+    .answers-grid { grid-template-columns: 1fr; }
+    .clock-container { width: 78vw; max-width: 280px; }
+  }
+  audio { display: none; }
+</style>
+</head>
+<body>
+  <div class="effects-layer" id="effects"></div>
+
+  <div id="startScreen">
+    <div class="emoji-row">🕐 🕑 🕒</div>
+    <h1>What's the time?</h1>
+    <button class="start-btn" id="startBtn">🚀 Let's Go!</button>
+  </div>
+
+  <div id="gameScreen">
+    <div class="progress-section">
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="score-badge" id="scoreBadge">Score: 0 / 0</div>
+    </div>
+    <div class="clock-container" id="clockContainer">
+      <img class="clock-face" id="clockFace" src="${safeImg}" alt="Clock">
+      <div class="clock-hand hour-hand" id="hourHand"></div>
+      <div class="clock-hand minute-hand" id="minuteHand"></div>
+      <div class="clock-center-dot" id="centerDot"></div>
+    </div>
+    <div class="answers-grid" id="answersGrid"></div>
+    <button class="next-btn" id="nextBtn">Next ➡️</button>
+  </div>
+
+  <div id="endScreen">
+    <div class="confetti-field" id="confettiField"></div>
+    <h2>🎉 Well done! 🎉</h2>
+    <div id="finalScore">You scored 0 out of 50</div>
+    <button class="play-again-btn" id="playAgainBtn">🔄 Play Again</button>
+  </div>
+
+  ${audioTag('tickSound', audio.tick)}
+  ${audioTag('stopSound', audio.stop)}
+  ${audioTag('correctSound', audio.correct)}
+  ${audioTag('wrongSound', audio.wrong)}
+  ${audioTag('fanfareSound', audio.fanfare)}
+
+<script>
+(function () {
+  const MARKUP = ${markupStr};
+
+  ${effectsCode}
+
+  const TOTAL_QUESTIONS = 50;
+  let currentQuestionIndex = 0;
+  let score = 0;
+  let currentAnswer = null;
+  let options = [];
+  let answered = false;
+  let isAnimating = false;
+  let tickInterval = null;
+  let activeTickAudio = null;
+
+  const startScreen = document.getElementById('startScreen');
+  const gameScreen = document.getElementById('gameScreen');
+  const endScreen = document.getElementById('endScreen');
+  const startBtn = document.getElementById('startBtn');
+  const playAgainBtn = document.getElementById('playAgainBtn');
+  const hourHand = document.getElementById('hourHand');
+  const minuteHand = document.getElementById('minuteHand');
+  const centerDot = document.getElementById('centerDot');
+  const answersGrid = document.getElementById('answersGrid');
+  const nextBtn = document.getElementById('nextBtn');
+  const progressFill = document.getElementById('progressFill');
+  const scoreBadge = document.getElementById('scoreBadge');
+  const confettiField = document.getElementById('confettiField');
+  const finalScore = document.getElementById('finalScore');
+
+  const tickSound = document.getElementById('tickSound');
+  const stopSound = document.getElementById('stopSound');
+  const correctSound = document.getElementById('correctSound');
+  const wrongSound = document.getElementById('wrongSound');
+  const fanfareSound = document.getElementById('fanfareSound');
+
+  const BTN_COLORS = ['red', 'teal', 'yellow', 'lavender'];
+
+  function safePlay(a) {
+    if (!a) return;
+    try { a.currentTime = 0; a.play().catch(() => {}); } catch (e) {}
+  }
+  function stopTicking() {
+    if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
+    if (activeTickAudio) { try { activeTickAudio.pause(); } catch (e) {} activeTickAudio = null; }
+  }
+  function startTicking() {
+    stopTicking(); safePlay(tickSound); activeTickAudio = tickSound;
+    tickInterval = setInterval(() => {
+      if (tickSound) { tickSound.currentTime = 0; tickSound.play().catch(() => {}); }
+    }, 500);
+  }
+  function shuffleArray(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function generateRandomTime() {
+    const hour = Math.floor(Math.random() * 12) + 1;
+    const mins = [0,5,10,15,20,25,30,35,40,45,50,55];
+    return { hour, minute: mins[Math.floor(Math.random() * mins.length)] };
+  }
+  function getTimeText(hour, minute) {
+    if (minute === 0) return \`It's \${hour} o'clock\`;
+    if (minute === 15) return \`It's quarter past \${hour}\`;
+    if (minute === 30) return \`It's half past \${hour}\`;
+    if (minute === 45) { const n = hour === 12 ? 1 : hour + 1; return \`It's quarter to \${n}\`; }
+    if (minute < 30) return \`It's \${minute} past \${hour}\`;
+    const n = hour === 12 ? 1 : hour + 1;
+    return \`It's \${60 - minute} to \${n}\`;
+  }
+  function generateWrongOptions(correct) {
+    const w = new Set(); let tries = 0;
+    while (w.size < 3 && tries < 200) {
+      tries++;
+      const { hour, minute } = generateRandomTime();
+      const t = getTimeText(hour, minute);
+      if (t !== correct && !w.has(t)) w.add(t);
+    }
+    return [...w];
+  }
+
+  function setHandsFromCenter() {
+    const cx = MARKUP.center.x, cy = MARKUP.center.y;
+    hourHand.style.left = cx + '%'; hourHand.style.top = cy + '%';
+    minuteHand.style.left = cx + '%'; minuteHand.style.top = cy + '%';
+    centerDot.style.left = cx + '%'; centerDot.style.top = cy + '%';
+  }
+  function updateHandSizes() {
+    const c = document.getElementById('clockContainer');
+    if (!c) return;
+    const w = c.clientWidth; if (w === 0) return;
+    const hl = w * 0.26, hw = w * 0.055, ml = w * 0.36, mw = w * 0.032;
+    hourHand.style.width = hw + 'px'; hourHand.style.height = hl + 'px';
+    hourHand.style.marginLeft = (-hw/2) + 'px'; hourHand.style.marginTop = (-hl) + 'px';
+    minuteHand.style.width = mw + 'px'; minuteHand.style.height = ml + 'px';
+    minuteHand.style.marginLeft = (-mw/2) + 'px'; minuteHand.style.marginTop = (-ml) + 'px';
+    const d = w * 0.06; centerDot.style.width = d + 'px'; centerDot.style.height = d + 'px';
+  }
+  function animateHands(hour, minute, cb) {
+    stopTicking(); isAnimating = true;
+    const hDeg = ((hour % 12) * 30) + (minute * 0.5);
+    const mDeg = minute * 6;
+    hourHand.style.transition = 'none'; minuteHand.style.transition = 'none';
+    hourHand.style.transform = 'rotate(0deg)'; minuteHand.style.transform = 'rotate(0deg)';
+    void hourHand.offsetHeight; void minuteHand.offsetHeight;
+    const dur = 2000;
+    hourHand.style.transition = \`transform \${dur}ms cubic-bezier(0.22,1,0.36,1)\`;
+    minuteHand.style.transition = \`transform \${dur}ms cubic-bezier(0.22,1,0.36,1)\`;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      hourHand.style.transform = \`rotate(\${hDeg}deg)\`;
+      minuteHand.style.transform = \`rotate(\${mDeg}deg)\`;
+    }));
+    startTicking();
+    setTimeout(() => {
+      stopTicking(); safePlay(stopSound); isAnimating = false;
+      hourHand.style.transition = 'none'; minuteHand.style.transition = 'none';
+      hourHand.style.transform = \`rotate(\${hDeg}deg)\`;
+      minuteHand.style.transform = \`rotate(\${mDeg}deg)\`;
+      if (cb) cb();
+    }, dur + 100);
+  }
+  function speakWhatTime() {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance('What time is it?');
+    u.lang = 'en-US'; u.rate = 0.9; u.pitch = 1.1;
+    const v = window.speechSynthesis.getVoices().find(v => v.lang.startsWith('en'));
+    if (v) u.voice = v;
+    window.speechSynthesis.speak(u);
+  }
+  function updateProgress() {
+    progressFill.style.width = (currentQuestionIndex / TOTAL_QUESTIONS) * 100 + '%';
+    scoreBadge.textContent = \`Score: \${score} / \${currentQuestionIndex}\`;
+  }
+  function nextQuestion() {
+    if (currentQuestionIndex >= TOTAL_QUESTIONS) { showEndScreen(); return; }
+    answered = false; nextBtn.classList.remove('visible'); answersGrid.innerHTML = '';
+    const { hour, minute } = generateRandomTime();
+    currentAnswer = getTimeText(hour, minute);
+    const wrongs = generateWrongOptions(currentAnswer);
+    options = shuffleArray([currentAnswer, ...wrongs]);
+    options.forEach((text, idx) => {
+      const b = document.createElement('button');
+      b.className = 'answer-btn';
+      b.dataset.color = BTN_COLORS[idx % BTN_COLORS.length];
+      b.textContent = text;
+      b.dataset.text = text;
+      b.addEventListener('click', () => handleAnswer(b, text));
+      answersGrid.appendChild(b);
+    });
+    updateProgress();
+    animateHands(hour, minute, () => speakWhatTime());
+  }
+  function handleAnswer(btn, text) {
+    if (answered || isAnimating) return;
+    if (text === currentAnswer) {
+      answered = true; score++;
+      btn.classList.add('correct'); safePlay(correctSound);
+      document.querySelectorAll('.answer-btn').forEach(b => {
+        b.disabled = true;
+        if (b !== btn && b.dataset.text === currentAnswer) b.classList.add('correct');
+      });
+      nextBtn.classList.add('visible');
+      scoreBadge.textContent = \`Score: \${score} / \${currentQuestionIndex + 1}\`;
+      currentQuestionIndex++; updateProgress();
+    } else {
+      btn.classList.add('wrong'); safePlay(wrongSound);
+      setTimeout(() => btn.classList.remove('wrong'), 600);
+    }
+  }
+  function showEndScreen() {
+    gameScreen.classList.remove('active'); endScreen.classList.add('active');
+    finalScore.textContent = \`You scored \${score} out of \${TOTAL_QUESTIONS}\`;
+    safePlay(fanfareSound); launchConfetti();
+  }
+  function launchConfetti() {
+    confettiField.innerHTML = '';
+    const em = ['🎉','⭐','✨','🎈','🎊'];
+    for (let i = 0; i < 60; i++) {
+      const s = document.createElement('span');
+      s.className = 'confetti-emoji';
+      s.textContent = em[Math.floor(Math.random() * em.length)];
+      s.style.left = Math.random() * 100 + '%'; s.style.top = '-10vh';
+      s.style.fontSize = (1.2 + Math.random() * 2) + 'rem';
+      s.style.animationDuration = (2.5 + Math.random() * 3.5) + 's';
+      s.style.animationDelay = (Math.random() * 2) + 's';
+      confettiField.appendChild(s);
+    }
+    setTimeout(() => { confettiField.innerHTML = ''; }, 8000);
+  }
+  function startGame() {
+    startScreen.style.display = 'none';
+    endScreen.classList.remove('active');
+    gameScreen.classList.add('active');
+    currentQuestionIndex = 0; score = 0; answered = false; isAnimating = false;
+    stopTicking();
+    setHandsFromCenter(); updateHandSizes();
+    setTimeout(() => { updateHandSizes(); nextQuestion(); }, 150);
+  }
+  function playAgain() {
+    endScreen.classList.remove('active'); confettiField.innerHTML = ''; startGame();
+  }
+  startBtn.addEventListener('click', startGame);
+  playAgainBtn.addEventListener('click', playAgain);
+  nextBtn.addEventListener('click', () => { if (!isAnimating) nextQuestion(); });
+  window.addEventListener('resize', updateHandSizes);
+  window.addEventListener('load', () => { setHandsFromCenter(); updateHandSizes(); });
+  document.addEventListener('DOMContentLoaded', () => { setHandsFromCenter(); updateHandSizes(); });
+})();
+<\/script>
+</body>
+</html>`;
+    }
+
+    // ============================================================
+    //  СКАЧИВАНИЕ
+    // ============================================================
+    function downloadFile(filename, content) {
+      const blob = new Blob([content], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    // ============================================================
+    //  ОБРАБОТЧИКИ
+    // ============================================================
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) loadImageFile(e.target.files[0]);
+    });
+    uploadArea.addEventListener('dragover', (e) => {
+      e.preventDefault(); uploadArea.classList.add('highlight');
+    });
+    uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('highlight'));
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault(); uploadArea.classList.remove('highlight');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) loadImageFile(e.dataTransfer.files[0]);
+    });
+    markerLayer.addEventListener('click', handleClick);
+    resetBtn.addEventListener('click', fullReset);
+
+    generateBtn.addEventListener('click', () => {
+      if (!imageLoaded || currentStep < ORDER.length) return;
+      const markup = buildMarkupJSON();
+
+      jsonPre.textContent = JSON.stringify(markup, null, 2);
+      jsonBlock.classList.remove('hidden');
+
+      // Валидация custom-фона
+      if (bgChoice.type === 'custom' && !bgChoice.dataUrl) {
+        setStatus('Выбран свой фон, но картинка не загружена. Загрузите её или выберите другой фон.', 'err');
+        return;
+      }
+
+      setStatus('Генерирую тренажёр...', '');
+      try {
+        const html = generateTrainerHTML(markup, imageDataUrl, audioData, bgChoice);
+        const sizeMb = (new Blob([html]).size / 1024 / 1024).toFixed(2);
+        downloadFile('whats-the-time-trainer.html', html);
+
+        const loadedAudio = Object.values(audioData).filter(Boolean).length;
+        const bgName = (BG_OPTIONS.find(o => o.id === bgChoice.type) || {}).label || bgChoice.type;
+        setStatus(
+          `✅ Готово! Скачан файл whats-the-time-trainer.html (${sizeMb} МБ). ` +
+          `Фон: ${bgName}. Звуков встроено: ${loadedAudio}/5.`,
+          'ok'
+        );
+      } catch (err) {
+        console.error(err);
+        setStatus('❌ Ошибка генерации: ' + err.message, 'err');
+      }
+    });
+
+    // ============================================================
+    //  СТАРТ
+    // ============================================================
+    renderBgOptions();
+    renderAudioSlots();
+    resetAll();
+  })();
+</script>
+</body>
+</html>
